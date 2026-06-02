@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>X Data Collector</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box}
+
+:root{
+  --ink:#0b0c11;
+  --ink2:#10111a;
+  --ink3:#161824;
+  --ink4:#1e2030;
+  --line:#252840;
+  --line2:#2f3350;
+  --frost:#dce3ff;
+  --frost2:#8b93b8;
+  --frost3:#4a5070;
+  --acid:#00e5ff;
+  --acid2:#00ff9d;
+  --volt:#ffe600;
+  --ember:#ff4d6d;
+  --lilac:#c084fc;
+  --sky:#60a5fa;
+}
+
+html,body{
+  width:420px;
+  background:var(--ink);
+  color:var(--frost);
+  font-family:'Syne',sans-serif;
+  font-size:13px;
+  overflow:hidden;
+  /* Subtle scanline texture */
+  background-image:repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(255,255,255,.012) 2px,
+    rgba(255,255,255,.012) 4px
+  );
+}
+
+/* ══════════════════════════════════════════
+   HEADER
+══════════════════════════════════════════ */
+.hdr{
+  position:relative;
+  overflow:hidden;
+  background:var(--ink2);
+  border-bottom:1px solid var(--line);
+  padding:0;
+}
+.hdr-inner{
+  display:flex;align-items:center;gap:12px;
+  padding:13px 18px 11px;
+  position:relative;z-index:1;
+}
+/* Animated grid BG */
+.hdr::before{
+  content:'';position:absolute;inset:0;
+  background-image:
+    linear-gradient(var(--line) 1px,transparent 1px),
+    linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:28px 28px;
+  opacity:.35;
+}
+/* Glow orbs */
+.hdr::after{
+  content:'';position:absolute;
+  top:-40px;right:-20px;width:160px;height:160px;
+  background:radial-gradient(circle,rgba(0,229,255,.1),transparent 65%);
+  pointer-events:none;
+}
+.hdr-glow2{
+  position:absolute;bottom:-30px;left:20px;width:100px;height:100px;
+  background:radial-gradient(circle,rgba(192,132,252,.08),transparent 65%);
+  pointer-events:none;
+}
+
+.logo-wrap{
+  width:36px;height:36px;border-radius:10px;flex-shrink:0;
+  background:var(--ink3);
+  border:1px solid var(--line2);
+  display:flex;align-items:center;justify-content:center;
+  position:relative;overflow:hidden;
+}
+.logo-wrap::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(0,229,255,.15),rgba(192,132,252,.15));
+}
+.logo-svg{width:18px;height:18px;fill:var(--frost);position:relative;z-index:1}
+
+.hdr-text{flex:1}
+.hdr-name{
+  font-size:13px;font-weight:800;letter-spacing:.06em;
+  color:var(--frost);line-height:1;
+  display:flex;align-items:center;gap:8px;
+}
+.hdr-name span{
+  background:linear-gradient(90deg,var(--acid),var(--acid2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.hdr-sub{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:9px;color:var(--frost3);
+  margin-top:3px;letter-spacing:.05em;
+}
+
+.ver{
+  font-family:'IBM Plex Mono',monospace;font-size:9px;
+  color:var(--frost3);background:var(--ink3);
+  border:1px solid var(--line);
+  padding:3px 7px;border-radius:4px;letter-spacing:.05em;
+  flex-shrink:0;
+}
+
+/* ══════════════════════════════════════════
+   LIVE TICKER — status bar
+══════════════════════════════════════════ */
+.ticker{
+  display:flex;align-items:center;gap:0;
+  background:var(--ink3);border-bottom:1px solid var(--line);
+  height:32px;overflow:hidden;position:relative;
+}
+.ticker-seg{
+  display:flex;align-items:center;gap:7px;
+  padding:0 14px;height:100%;border-right:1px solid var(--line);
+  font-family:'IBM Plex Mono',monospace;font-size:10px;
+  flex-shrink:0;
+}
+.ticker-seg:last-child{flex:1;border-right:none}
+.pulse{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--frost3);flex-shrink:0;
+  transition:all .4s;
+}
+.pulse.on{
+  background:var(--acid2);
+  box-shadow:0 0 0 3px rgba(0,255,157,.2);
+  animation:heartbeat 1.2s ease infinite;
+}
+.pulse.nav-state{
+  background:var(--volt);
+  box-shadow:0 0 0 3px rgba(255,230,0,.2);
+  animation:heartbeat .8s ease infinite;
+}
+.pulse.err-state{background:var(--ember)}
+@keyframes heartbeat{
+  0%,100%{transform:scale(1);opacity:1}
+  40%{transform:scale(1.5);opacity:.7}
+}
+#statusTxt{color:var(--frost2);transition:color .3s}
+#statusTxt.on{color:var(--acid2)}
+#statusTxt.nav-state{color:var(--volt)}
+#statusTxt.err-state{color:var(--ember)}
+
+.path-pill{
+  font-family:'IBM Plex Mono',monospace;font-size:9px;
+  color:var(--acid);background:rgba(0,229,255,.07);
+  border:1px solid rgba(0,229,255,.2);
+  padding:2px 8px;border-radius:20px;
+  max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+
+/* ══════════════════════════════════════════
+   MODE SELECTOR — pill grid
+══════════════════════════════════════════ */
+.modes-wrap{
+  background:var(--ink2);
+  border-bottom:1px solid var(--line);
+  padding:10px 14px 12px;
+}
+.modes-head{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:8px;
+}
+.modes-label{
+  font-family:'IBM Plex Mono',monospace;font-size:9px;
+  color:var(--frost3);letter-spacing:.12em;text-transform:uppercase;
+}
+.modes-total{
+  font-family:'IBM Plex Mono',monospace;font-size:9px;
+  color:var(--frost3);
+}
+.modes-total b{color:var(--acid);font-weight:600}
+
+.mode-grid{display:flex;flex-wrap:wrap;gap:5px}
+.mode-pill{
+  display:flex;align-items:center;gap:5px;
+  padding:5px 10px;border-radius:20px;
+  font-size:11px;font-weight:600;cursor:pointer;
+  border:1px solid var(--line);background:var(--ink3);
+  color:var(--frost3);
+  transition:all .18s;user-select:none;
+  position:relative;overflow:hidden;
+}
+.mode-pill::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(0,229,255,.06),transparent);
+  opacity:0;transition:opacity .2s;
+}
+.mode-pill:hover{border-color:var(--line2);color:var(--frost2)}
+.mode-pill:hover::before{opacity:1}
+.mode-pill.active{
+  background:rgba(0,229,255,.08);
+  border-color:rgba(0,229,255,.4);
+  color:var(--acid);
+}
+.mode-pill.active::before{opacity:1}
+.mode-pill.has-data .pill-count{
+  background:rgba(0,255,157,.15);
+  color:var(--acid2);
+  border-color:rgba(0,255,157,.3);
+}
+.pill-icon{font-size:11px;line-height:1}
+.pill-label{font-size:10px;letter-spacing:.02em}
+.pill-count{
+  font-family:'IBM Plex Mono',monospace;font-size:8px;
+  background:var(--ink4);color:var(--frost3);
+  border:1px solid var(--line);
+  padding:1px 5px;border-radius:8px;
+  min-width:16px;text-align:center;
+  transition:all .3s;
+}
+
+/* ══════════════════════════════════════════
+   USERNAME INPUT
+══════════════════════════════════════════ */
+.uname-wrap{
+  display:none;align-items:center;gap:0;
+  background:var(--ink2);border-bottom:1px solid var(--line);
+}
+.uname-wrap.show{display:flex}
+.uname-at{
+  font-family:'IBM Plex Mono',monospace;font-size:13px;
+  color:var(--acid);padding:0 0 0 16px;flex-shrink:0;
+  font-weight:600;
+}
+.uname-input{
+  flex:1;background:transparent;border:none;outline:none;
+  font-family:'IBM Plex Mono',monospace;font-size:12px;
+  color:var(--frost);padding:10px 10px 10px 6px;
+  caret-color:var(--acid);
+}
+.uname-input::placeholder{color:var(--frost3)}
+.uname-hint{
+  font-family:'IBM Plex Mono',monospace;font-size:9px;
+  color:var(--frost3);padding-right:14px;flex-shrink:0;
+}
+
+/* ══════════════════════════════════════════
+   STATS ROW
+══════════════════════════════════════════ */
+.stats-row{
+  display:grid;grid-template-columns:repeat(4,1fr);
+  border-bottom:1px solid var(--line);
+}
+.stat-cell{
+  padding:10px 8px;text-align:center;
+  border-right:1px solid var(--line);
+  position:relative;overflow:hidden;
+  transition:background .2s;
+}
+.stat-cell:last-child{border-right:none}
+.stat-cell::after{
+  content:'';position:absolute;
+  bottom:0;left:50%;transform:translateX(-50%);
+  width:0;height:2px;border-radius:1px;
+  transition:width .4s;
+}
+.stat-cell.active::after{width:60%;background:var(--acid)}
+.stat-val{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:20px;font-weight:600;line-height:1;
+  transition:all .3s;
+}
+.stat-val.c-acid{color:var(--acid)}
+.stat-val.c-green{color:var(--acid2)}
+.stat-val.c-lilac{color:var(--lilac)}
+.stat-val.c-sky{color:var(--sky)}
+.stat-key{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:8px;color:var(--frost3);
+  text-transform:uppercase;letter-spacing:.1em;
+  margin-top:4px;
+}
+
+/* ══════════════════════════════════════════
+   PROGRESS
+══════════════════════════════════════════ */
+.prog-wrap{
+  padding:8px 16px 0;display:none;
+}
+.prog-wrap.show{display:block}
+.prog-meta{
+  display:flex;justify-content:space-between;align-items:center;
+  font-family:'IBM Plex Mono',monospace;font-size:9px;
+  color:var(--frost3);margin-bottom:5px;
+}
+.prog-count{color:var(--acid);font-weight:600}
+.prog-track{
+  height:2px;background:var(--ink4);border-radius:1px;overflow:hidden;
+  position:relative;
+}
+.prog-fill{
+  height:100%;border-radius:1px;
+  background:linear-gradient(90deg,var(--acid),var(--acid2));
+  transition:width .7s cubic-bezier(.4,0,.2,1);
+  position:relative;
+}
+.prog-fill::after{
+  content:'';position:absolute;right:0;top:0;
+  width:20px;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.6));
+  animation:sweep 1.5s ease infinite;
+}
+@keyframes sweep{
+  0%{opacity:0;transform:translateX(-10px)}
+  50%{opacity:1}
+  100%{opacity:0;transform:translateX(5px)}
+}
+
+/* ══════════════════════════════════════════
+   NAV INDICATOR
+══════════════════════════════════════════ */
+.nav-ind{
+  display:none;align-items:center;gap:8px;
+  margin:8px 16px 0;
+  background:rgba(255,230,0,.05);
+  border:1px solid rgba(255,230,0,.2);
+  border-radius:6px;padding:7px 10px;
+  font-family:'IBM Plex Mono',monospace;font-size:10px;
+  color:var(--volt);
+}
+.nav-ind.show{display:flex}
+.nav-spin{
+  width:11px;height:11px;border-radius:50%;flex-shrink:0;
+  border:1.5px solid rgba(255,230,0,.3);
+  border-top-color:var(--volt);
+  animation:rot .6s linear infinite;
+}
+@keyframes rot{to{transform:rotate(360deg)}}
+.nav-dest{
+  flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:9px;
+}
+
+/* ══════════════════════════════════════════
+   CONTROLS
+══════════════════════════════════════════ */
+.ctrl-wrap{
+  padding:10px 14px;
+  border-bottom:1px solid var(--line);
+  display:flex;flex-direction:column;gap:6px;
+}
+
+.btn{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  padding:10px 16px;border:none;border-radius:8px;
+  font-family:'Syne',sans-serif;font-size:12px;font-weight:700;
+  cursor:pointer;transition:all .18s;width:100%;
+  letter-spacing:.03em;position:relative;overflow:hidden;
+}
+.btn::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,.08),transparent);
+  opacity:0;transition:opacity .2s;
+}
+.btn:hover:not(:disabled)::after{opacity:1}
+.btn:disabled{opacity:.3;cursor:not-allowed}
+
+.btn-go{
+  background:linear-gradient(135deg,#0ea5e9,#0077b6);
+  color:#fff;
+  box-shadow:0 2px 16px rgba(14,165,233,.2);
+}
+.btn-go:hover:not(:disabled){
+  transform:translateY(-1px);
+  box-shadow:0 4px 24px rgba(14,165,233,.35);
+}
+.btn-go:active:not(:disabled){transform:translateY(0)}
+
+.btn-stop{
+  background:rgba(255,77,109,.08);
+  color:var(--ember);
+  border:1px solid rgba(255,77,109,.22);
+}
+.btn-stop:hover:not(:disabled){background:rgba(255,77,109,.16)}
+
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+
+.btn-json{
+  background:rgba(192,132,252,.08);
+  color:var(--lilac);
+  border:1px solid rgba(192,132,252,.22);
+}
+.btn-json:hover:not(:disabled){background:rgba(192,132,252,.16)}
+
+.btn-csv{
+  background:rgba(0,255,157,.06);
+  color:var(--acid2);
+  border:1px solid rgba(0,255,157,.22);
+}
+.btn-csv:hover:not(:disabled){background:rgba(0,255,157,.14)}
+
+.btn-clear{
+  background:transparent;color:var(--frost3);
+  border:1px solid var(--line);font-size:11px;
+  padding:7px;
+}
+.btn-clear:hover:not(:disabled){color:var(--ember);border-color:rgba(255,77,109,.3)}
+
+/* Icon dots in buttons */
+.btn-dot{
+  width:7px;height:7px;border-radius:50%;flex-shrink:0;
+}
+.btn-go .btn-dot{background:rgba(255,255,255,.6)}
+.btn-stop .btn-dot{background:var(--ember)}
+
+/* ══════════════════════════════════════════
+   LIVE FEED PREVIEW
+══════════════════════════════════════════ */
+.feed-wrap{padding:10px 14px 0}
+.feed-head{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:8px;
+}
+.feed-label{
+  font-family:'IBM Plex Mono',monospace;font-size:9px;
+  color:var(--frost3);letter-spacing:.12em;text-transform:uppercase;
+  display:flex;align-items:center;gap:6px;
+}
+.feed-label-dot{
+  width:5px;height:5px;border-radius:50%;
+  background:var(--acid2);opacity:.5;
+}
+.feed-label-dot.on{opacity:1;animation:heartbeat 1.5s infinite}
+
+.feed-list{
+  max-height:120px;overflow-y:auto;
+  display:flex;flex-direction:column;gap:4px;
+}
+.feed-list::-webkit-scrollbar{width:2px}
+.feed-list::-webkit-scrollbar-track{background:transparent}
+.feed-list::-webkit-scrollbar-thumb{background:var(--line2);border-radius:1px}
+
+.feed-item{
+  background:var(--ink2);
+  border:1px solid var(--line);
+  border-radius:6px;padding:8px 10px;
+  animation:slideIn .2s ease;
+  cursor:default;transition:border-color .15s;
+}
+.feed-item:hover{border-color:var(--line2)}
+@keyframes slideIn{
+  from{opacity:0;transform:translateY(-4px)}
+  to{opacity:1;transform:translateY(0)}
+}
+.feed-top{
+  display:flex;align-items:center;gap:6px;margin-bottom:3px;
+}
+.feed-handle{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:10px;color:var(--acid);font-weight:500;
+}
+.feed-time{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:9px;color:var(--frost3);margin-left:auto;
+}
+.feed-tags{display:flex;gap:3px}
+.tag{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:8px;font-weight:500;
+  padding:1px 5px;border-radius:3px;
+}
+.tag-m{background:rgba(0,229,255,.1);color:var(--acid);border:1px solid rgba(0,229,255,.2)}
+.tag-r{background:rgba(192,132,252,.1);color:var(--lilac);border:1px solid rgba(192,132,252,.2)}
+.tag-rt{background:rgba(0,255,157,.1);color:var(--acid2);border:1px solid rgba(0,255,157,.2)}
+.tag-v{background:rgba(255,230,0,.08);color:var(--volt);border:1px solid rgba(255,230,0,.2)}
+
+.feed-text{
+  font-size:11px;color:var(--frost2);line-height:1.45;
+  overflow:hidden;display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical;
+}
+.feed-eng{
+  display:flex;gap:10px;margin-top:5px;
+  font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--frost3);
+}
+.feed-eng-item{display:flex;align-items:center;gap:3px}
+.feed-eng-item span{color:var(--frost2)}
+
+/* User card variant */
+.feed-user{
+  display:flex;align-items:center;gap:9px;
+  padding:7px 10px;
+}
+.feed-user-info{flex:1;min-width:0}
+.feed-user-name{font-size:12px;font-weight:700;color:var(--frost)}
+.feed-user-handle{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--acid)}
+.feed-user-bio{font-size:10px;color:var(--frost3);margin-top:2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+.feed-empty{
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:center;padding:22px;
+  color:var(--frost3);font-size:11px;gap:8px;
+}
+.feed-empty-icon{font-size:24px;opacity:.25}
+
+/* ══════════════════════════════════════════
+   FOOTER
+══════════════════════════════════════════ */
+.foot{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:7px 16px;border-top:1px solid var(--line);margin-top:10px;
+}
+.foot-left{
+  display:flex;align-items:center;gap:5px;
+  font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--frost3);
+}
+.foot-sep{color:var(--line2)}
+.foot-modes{display:flex;gap:3px;align-items:center}
+.fmd{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--ink4);border:1px solid var(--line);
+  transition:all .3s;
+}
+.fmd.lit{background:var(--acid);border-color:var(--acid);box-shadow:0 0 4px rgba(0,229,255,.5)}
+</style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══ -->
+<div class="hdr">
+  <div class="hdr-glow2"></div>
+  <div class="hdr-inner">
+    <div class="logo-wrap">
+      <!-- X logo SVG -->
+      <svg class="logo-svg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.746l7.73-8.835L1.254 2.25H8.08l4.253 5.622L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+      </svg>
+    </div>
+    <div class="hdr-text">
+      <div class="hdr-name">DATA <span>COLLECTOR</span></div>
+      <div class="hdr-sub">LIKES · FEED · MEDIA · FOLLOWING · REPLIES</div>
+    </div>
+    <div class="ver">v2.2</div>
+  </div>
+</div>
+
+<!-- ═══ STATUS TICKER ═══ -->
+<div class="ticker">
+  <div class="ticker-seg" style="min-width:100px">
+    <div class="pulse" id="pulse"></div>
+    <span id="statusTxt" style="font-size:10px">IDLE</span>
+  </div>
+  <div class="ticker-seg" style="flex:1">
+    <span id="pageChip" class="path-pill">—</span>
+  </div>
+</div>
+
+<!-- ═══ MODE PILLS ═══ -->
+<div class="modes-wrap">
+  <div class="modes-head">
+    <span class="modes-label">Collect From</span>
+    <span class="modes-total">Total: <b id="grandTotal">0</b></span>
+  </div>
+  <div class="mode-grid" id="modeGrid">
+    <div class="mode-pill active" data-mode="likes">
+      <span class="pill-icon">♥</span>
+      <span class="pill-label">Likes</span>
+      <span class="pill-count" id="cnt-likes">0</span>
+    </div>
+    <div class="mode-pill" data-mode="profile">
+      <span class="pill-icon">📝</span>
+      <span class="pill-label">Tweets</span>
+      <span class="pill-count" id="cnt-profile">0</span>
+    </div>
+    <div class="mode-pill" data-mode="replies">
+      <span class="pill-icon">💬</span>
+      <span class="pill-label">Replies</span>
+      <span class="pill-count" id="cnt-replies">0</span>
+    </div>
+    <div class="mode-pill" data-mode="media">
+      <span class="pill-icon">🖼</span>
+      <span class="pill-label">Media</span>
+      <span class="pill-count" id="cnt-media">0</span>
+    </div>
+    <div class="mode-pill" data-mode="foryou">
+      <span class="pill-icon">✦</span>
+      <span class="pill-label">For You</span>
+      <span class="pill-count" id="cnt-foryou">0</span>
+    </div>
+    <div class="mode-pill" data-mode="homefollowing">
+      <span class="pill-icon">◈</span>
+      <span class="pill-label">Following Feed</span>
+      <span class="pill-count" id="cnt-homefollowing">0</span>
+    </div>
+    <div class="mode-pill" data-mode="following">
+      <span class="pill-icon">➕</span>
+      <span class="pill-label">Following</span>
+      <span class="pill-count" id="cnt-following">0</span>
+    </div>
+    <div class="mode-pill" data-mode="followers">
+      <span class="pill-icon">👤</span>
+      <span class="pill-label">Followers</span>
+      <span class="pill-count" id="cnt-followers">0</span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ USERNAME INPUT ═══ -->
+<div class="uname-wrap" id="userRow">
+  <span class="uname-at">@</span>
+  <input class="uname-input" id="userInput" type="text"
+    placeholder="enter username" spellcheck="false" autocomplete="off">
+  <span class="uname-hint">x.com/</span>
+</div>
+
+<!-- ═══ STATS ═══ -->
+<div class="stats-row">
+  <div class="stat-cell active">
+    <div class="stat-val c-acid" id="sTotal">0</div>
+    <div class="stat-key">Collected</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-val c-green" id="sSession">0</div>
+    <div class="stat-key">This Run</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-val c-lilac" id="sModes">0</div>
+    <div class="stat-key">Modes</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-val c-sky" id="sStatus" style="font-size:13px;padding-top:3px">IDLE</div>
+    <div class="stat-key">State</div>
+  </div>
+</div>
+
+<!-- ═══ PROGRESS ═══ -->
+<div class="prog-wrap" id="prog">
+  <div class="prog-meta">
+    <span id="progLbl">Collecting…</span>
+    <span class="prog-count" id="progN">0 records</span>
+  </div>
+  <div class="prog-track">
+    <div class="prog-fill" id="progFill" style="width:8%"></div>
+  </div>
+</div>
+
+<!-- ═══ NAV INDICATOR ═══ -->
+<div class="nav-ind" id="navInd">
+  <div class="nav-spin"></div>
+  <span>Navigating → </span>
+  <span class="nav-dest" id="navDest"></span>
+</div>
+
+<!-- ═══ CONTROLS ═══ -->
+<div class="ctrl-wrap">
+  <button class="btn btn-go" id="btnStart">
+    <div class="btn-dot"></div>
+    Navigate &amp; Collect
+  </button>
+  <button class="btn btn-stop" id="btnStop" disabled>
+    <div class="btn-dot"></div>
+    Stop Collection
+  </button>
+  <div class="btn-row">
+    <button class="btn btn-json" id="btnJson" disabled>⬇ JSON</button>
+    <button class="btn btn-csv"  id="btnCsv"  disabled>⬇ CSV</button>
+  </div>
+  <button class="btn btn-clear" id="btnClear" disabled>✕ Clear this mode's data</button>
+</div>
+
+<!-- ═══ LIVE FEED PREVIEW ═══ -->
+<div class="feed-wrap">
+  <div class="feed-head">
+    <div class="feed-label">
+      <div class="feed-label-dot" id="feedDot"></div>
+      Live Preview
+    </div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--frost3)" id="feedCount"></div>
+  </div>
+  <div class="feed-list" id="feedList">
+    <div class="feed-empty">
+      <div class="feed-empty-icon">◌</div>
+      <span>No data collected yet</span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ FOOTER ═══ -->
+<div class="foot">
+  <div class="foot-left">
+    <span>2.2s scroll</span>
+    <span class="foot-sep">·</span>
+    <span>4-pass timeout</span>
+    <span class="foot-sep">·</span>
+    <span>auto-nav</span>
+  </div>
+  <div class="foot-modes" id="footModes"></div>
+</div>
+
+<script src="popup.js"></script>
+</body>
+</html>
